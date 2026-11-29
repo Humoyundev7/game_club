@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Scratch to reveal · Game Zone</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0,#30203d 0,#171321 55%);color:#f7f4ff;font-family:Arial,Helvetica,sans-serif}
+.shell{width:min(100%,520px);text-align:center}
+.eyebrow{font-size:11px;letter-spacing:4px;color:#b3a7bc;text-transform:uppercase}
+.brand{margin:11px 0 30px;color:#20d9f4;font-size:24px;font-weight:800;letter-spacing:5px;text-shadow:0 0 14px #17d9f5}
+.ticket{position:relative;overflow:hidden;min-height:245px;padding:35px 20px 27px;border:1px solid #644b70;border-radius:15px;background:linear-gradient(145deg,#21182a,#100d18 65%);box-shadow:0 20px 55px #08060d99,inset 0 1px #ffffff18}
+.ticket:before{content:"";position:absolute;inset:10px;border:1px dashed #bd4cff66;border-radius:10px;pointer-events:none}
+.label{font-size:11px;letter-spacing:3px;color:#c2b6cd}
+.code{margin:24px 0 17px;color:#9bea27;font-size:clamp(34px,10vw,54px);font-weight:900;letter-spacing:7px;text-shadow:0 0 18px #9bea2760}
+.hint{font-size:13px;color:#d0c7d5}
+.scratch{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;border-radius:15px}
+.note{min-height:22px;margin:15px 0;color:#aaa0b2;font-size:12px}
+.site{color:#20d9f4;font-size:12px;text-decoration:none;letter-spacing:1px}
+.error{color:#ffbd7c;font-size:14px;line-height:1.5}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="eyebrow">Your opening-day bonus</div>
+  <div class="brand">GAME ZONE</div>
+  <section class="ticket" id="ticket">
+    <div class="label">YOUR PLAYER CODE</div>
+    <div class="code" id="code">— — — —</div>
+    <div class="hint">First 100 players at the door get a free custom keycap</div>
+    <canvas class="scratch" id="scratch" aria-label="Scratch the silver coating to reveal your player code"></canvas>
+  </section>
+  <div class="note" id="note">Rub the ticket with your finger or mouse to reveal your code.</div>
+  <div id="error" class="error hide"></div>
+  <a class="site" href="https://3dstore.zufaralievazafarali.workers.dev" target="_blank" rel="noopener">VISIT GAME ZONE ↗</a>
+</main>
+<script>
+(()=>{const p=new URLSearchParams(location.search), code=p.get('code'), c=document.getElementById('scratch'), ctx=c.getContext('2d'), note=document.getElementById('note'), error=document.getElementById('error'), label=document.getElementById('code');
+let assigned=code;
+if(!assigned){try{assigned=localStorage.getItem('game-zone-player-code')}catch(e){}}
+if(!assigned){
+  const bytes=new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  assigned='GZ-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+  try{localStorage.setItem('game-zone-player-code',assigned)}catch(e){}
+}
+if(!/^[A-Za-z0-9-]{4,32}$/.test(assigned)){
+  c.classList.add('hide');note.classList.add('hide');error.classList.remove('hide');
+  error.textContent='This scratch ticket link is invalid. Please rescan the class QR code.';
+  return;
+}
+label.textContent=assigned.toUpperCase();
+let down=false,revealed=false;
+function paint(){
+  let r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  c.width=r.width*d;c.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);
+  let g=ctx.createLinearGradient(0,0,r.width,r.height);
+  g.addColorStop(0,'#dad8dc');g.addColorStop(.22,'#89868d');g.addColorStop(.42,'#e7e5e9');g.addColorStop(.65,'#77747b');g.addColorStop(1,'#c9c6cc');
+  ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);
+  ctx.fillStyle='#38323d';ctx.textAlign='center';ctx.font='800 17px Arial';ctx.letterSpacing='3px';
+  ctx.fillText('SCRATCH TO REVEAL',r.width/2,r.height/2);
+  for(let i=0;i<80;i++){ctx.fillStyle=i%2?'#ffffff25':'#2a243022';ctx.fillRect(Math.random()*r.width,Math.random()*r.height,2,2)}
+}
+function point(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function scratch(e){
+  if(!down||revealed)return;
+  let q=point(e);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(q.x,q.y,22,0,Math.PI*2);ctx.fill();ctx.globalCompositeOperation='source-over';
+  let d=ctx.getImageData(0,0,c.width,c.height).data,n=0;
+  for(let i=3;i<d.length;i+=32)n+=d[i]===0?1:0;
+  if(n/(d.length/32)>.48){revealed=true;c.style.transition='opacity .45s';c.style.opacity='0';setTimeout(()=>c.classList.add('hide'),480);note.textContent='Code revealed. Show it at the door to claim your keycap.'}
+}
+c.addEventListener('pointerdown',e=>{down=true;c.setPointerCapture(e.pointerId);scratch(e)});
+c.addEventListener('pointermove',scratch);
+['pointerup','pointercancel','pointerleave'].forEach(x=>c.addEventListener(x,()=>down=false));
+paint();addEventListener('resize',()=>{if(!revealed)paint()})
+})();
+</script>
+</body>
+</html>
